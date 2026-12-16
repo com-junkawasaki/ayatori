@@ -1,0 +1,136 @@
+; Pure Kotoba S-form Companion Ontology for com-junkawasaki/ayatori
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology com.junkawasaki.ayatorigqlontology.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:verification-state :hypothesis)
+  (:as-of "2026-12-16")
+  (:authority "com-junkawasaki/ayatori")
+  (:iri-base "https://itonami.cloud/ns/ayatori-gql-ontology#")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba" "itonami/ontology/oac-keisan-shushu.kotoba"])
+
+  (class :ayatori-gql-ontology/GqlQueryArtifact
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :ayatori-gql-ontology/entityId)
+    (:required [:ayatori-gql-ontology/entityId :ayatori-gql-ontology/queryText :ayatori-gql-ontology/endpointUrl :ayatori-gql-ontology/isoCompliant :ayatori-gql-ontology/lastExecutedAt])
+    (:invariant "Every GqlQueryArtifact must have at least one active ValidationRule linked via validationRuleAppliesToQuery.")
+    (:meaning "Ensures every GqlQueryArtifact is validated against ISO/IEC 39075:2024 compliance rules before execution."))
+
+  (class :ayatori-gql-ontology/MerkleDagCacheEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :ayatori-gql-ontology/entityId)
+    (:required [:ayatori-gql-ontology/entityId :ayatori-gql-ontology/contentHash :ayatori-gql-ontology/parentHashes :ayatori-gql-ontology/cacheSizeBytes :ayatori-gql-ontology/isStale])
+    (:invariant "Every MerkleDagCacheEntry.parentHashes must resolve to existing MerkleDagCacheEntry.contentHash values or be empty (root node).")
+    (:meaning "Guarantees that cache entries form a valid Merkle DAG with no orphaned or tampered nodes."))
+
+  (class :ayatori-gql-ontology/FrameworkAdapter
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :ayatori-gql-ontology/entityId)
+    (:required [:ayatori-gql-ontology/entityId :ayatori-gql-ontology/frameworkName :ayatori-gql-ontology/entryPointPath :ayatori-gql-ontology/hookCount :ayatori-gql-ontology/isStable])
+    (:invariant "Every FrameworkAdapter must be linked to at least one TypeGenArtifact whose sourceSchemaHash matches the adapter's target schema.")
+    (:meaning "Enforces that each FrameworkAdapter is backed by a TypeGenArtifact ensuring compile-time type safety."))
+
+  (class :ayatori-gql-ontology/TypeGenArtifact
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :ayatori-gql-ontology/entityId)
+    (:required [:ayatori-gql-ontology/entityId :ayatori-gql-ontology/sourceSchemaHash :ayatori-gql-ontology/generatedTypeCount :ayatori-gql-ontology/outputFilePath :ayatori-gql-ontology/lastGeneratedAt])
+    (:invariant "Every BuildPipeline.dagConfigPath must reference a versioned Jsonnet file, and pipelineVersion must be monotonically increasing.")
+    (:meaning "Ensures build pipelines are reproducible and deterministic across runs."))
+
+  (class :ayatori-gql-ontology/ValidationRule
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :ayatori-gql-ontology/entityId)
+    (:required [:ayatori-gql-ontology/entityId :ayatori-gql-ontology/ruleExpression :ayatori-gql-ontology/severity :ayatori-gql-ontology/isActive :ayatori-gql-ontology/violationCount])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A rule enforced by the validation utility to ensure GQL queries and responses conform to schema constraints and ISO standards."))
+
+  (class :ayatori-gql-ontology/BuildPipeline
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :ayatori-gql-ontology/entityId)
+    (:required [:ayatori-gql-ontology/entityId :ayatori-gql-ontology/dagConfigPath :ayatori-gql-ontology/pipelineVersion :ayatori-gql-ontology/buildDurationMs :ayatori-gql-ontology/lastRunAt])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A deterministic build and execution pipeline orchestrated via Jsonnet DAG configuration, producing distributable Ayatori artifacts."))
+
+  (relation :ayatori-gql-ontology/queryHasCacheEntry
+    (:from :ayatori-gql-ontology/GqlQueryArtifact)
+    (:to :ayatori-gql-ontology/MerkleDagCacheEntry)
+    (:foreign-key :ayatori-gql-ontology/entityId))
+
+  (relation :ayatori-gql-ontology/adapterServesQuery
+    (:from :ayatori-gql-ontology/FrameworkAdapter)
+    (:to :ayatori-gql-ontology/GqlQueryArtifact)
+    (:foreign-key :ayatori-gql-ontology/entityId))
+
+  (relation :ayatori-gql-ontology/typegenDerivedFromQuery
+    (:from :ayatori-gql-ontology/TypeGenArtifact)
+    (:to :ayatori-gql-ontology/GqlQueryArtifact)
+    (:foreign-key :ayatori-gql-ontology/entityId))
+
+  (relation :ayatori-gql-ontology/validationRuleAppliesToQuery
+    (:from :ayatori-gql-ontology/ValidationRule)
+    (:to :ayatori-gql-ontology/GqlQueryArtifact)
+    (:foreign-key :ayatori-gql-ontology/entityId))
+
+  (relation :ayatori-gql-ontology/buildPipelineProducesTypegen
+    (:from :ayatori-gql-ontology/BuildPipeline)
+    (:to :ayatori-gql-ontology/TypeGenArtifact)
+    (:foreign-key :ayatori-gql-ontology/entityId))
+
+  (cross-relation :ayatori-gql-ontology/ayatoriGqlOntologyToRepositoryAnchor
+    (:from :ayatori-gql-ontology/GqlQueryArtifact)
+    (:target-ontology "west-manifest.governance-core")
+    (:to :gov/RepositoryAnchor)
+    (:foreign-key :ayatori-gql-ontology/repositoryAnchorId))
+
+  (cross-relation :ayatori-gql-ontology/ayatoriGqlOntologyToCanonicalParent
+    (:from :ayatori-gql-ontology/GqlQueryArtifact)
+    (:target-ontology "itonami.oac.keisan.shushu")
+    (:to :oac/SekaiShushuDomain)
+    (:foreign-key :ayatori-gql-ontology/canonicalTargetId))
+
+  (action :ayatori-gql-ontology/invalidate-cache-entry
+    (:target :ayatori-gql-ontology/MerkleDagCacheEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a Merkle DAG cache entry as stale, triggering re-fetch of the associated GQL query results."))
+
+  (action :ayatori-gql-ontology/promote-adapter-to-stable
+    (:target :ayatori-gql-ontology/FrameworkAdapter)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flags a framework adapter as stable after it has passed all integration tests and review gates."))
+
+  (action :ayatori-gql-ontology/regenerate-types
+    (:target :ayatori-gql-ontology/TypeGenArtifact)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Triggers a new type generation run from the source GQL schema, updating the TypeScript definitions."))
+
+  (action :ayatori-gql-ontology/activate-validation-rule
+    (:target :ayatori-gql-ontology/ValidationRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Enables a validation rule so that it is enforced against all incoming GQL query artifacts."))
+
+  (action :ayatori-gql-ontology/execute-build-pipeline
+    (:target :ayatori-gql-ontology/BuildPipeline)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Runs the deterministic Jsonnet DAG build pipeline to produce and publish Ayatori artifacts."))
+
+)
